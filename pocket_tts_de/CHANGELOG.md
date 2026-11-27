@@ -1,3 +1,7 @@
+## 1.0.2
+
+- Neues Icon auch in bestehenden Installationen.
+
 ## 1.0.1
 
 - Meldet die Sprache als „de“ und „de-DE“: Pipelines und Automationen mit „de“ funktionieren jetzt (vorher blieb die Anfrage hängen).
