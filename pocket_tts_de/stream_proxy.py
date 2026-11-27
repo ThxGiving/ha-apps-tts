@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Wyoming text-streaming front for the Pocket TTS server.
+
+The upstream server streams its audio but takes text only as one complete
+`synthesize` event (supports_synthesize_streaming=false). This proxy listens on
+the public port, advertises text streaming, and turns a text stream
+(synthesize-start / synthesize-chunk ... / synthesize / synthesize-stop) into
+one upstream `synthesize` per sentence as soon as the sentence is complete. The
+audio of all sentences goes back as one stream: a single audio-start, the
+chunks, a single audio-stop, then synthesize-stopped. Everything else
+(describe, plain synthesize) is passed through unchanged.
+
+Only the Python standard library is used.
+"""
+import asyncio
+import json
+import logging
+import os
+import re
+import sys
+
+LISTEN_PORT = int(os.environ.get("PROXY_PORT", "10204"))
+UPSTREAM = ("127.0.0.1", int(os.environ.get("UPSTREAM_PORT", "10205")))
+# A sentence ends at . ! ? ; or a line break when whitespace follows; "22:28" and
+# "21,3" stay whole. Very short pieces wait for more text (better prosody).
+SENTENCE_END = re.compile(r"[.!?;]+[\"'»“”)]*\s+|\n+")
+MIN_CHARS = int(os.environ.get("PROXY_MIN_CHARS", "12"))
+
+log = logging.getLogger("stream_proxy")
+
+
+async def read_event(reader):
+    line = await reader.readline()
+    if not line:
+        return None
+    header = json.loads(line)
+    data = header.get("data") or {}
+    if header.get("data_length"):
+        data.update(json.loads(await reader.readexactly(header["data_length"])))
+    payload = await reader.readexactly(header["payload_length"]) if header.get("payload_length") else b""
+    return header["type"], data, payload
+
+
+def write_event(writer, kind, data=None, payload=b""):
+    body = json.dumps(data or {}, ensure_ascii=False).encode()
+    header = {"type": kind, "data_length": len(body)}
+    if payload:
+        header["payload_length"] = len(payload)
+    writer.write(json.dumps(header).encode() + b"\n" + body + payload)
+
+
+async def upstream_info():
+    reader, writer = await asyncio.open_connection(*UPSTREAM)
+    try:
+        write_event(writer, "describe")
+        await writer.drain()
+        while True:
+            event = await read_event(reader)
+            if event is None:
+                raise ConnectionError("upstream closed during describe")
+            if event[0] == "info":
+                return event[1]
+    finally:
+        writer.close()
+
+
+async def synthesize_upstream(text, voice, client, state):
+    """One upstream synthesis; its audio is forwarded into the client's stream."""
+    reader, writer = await asyncio.open_connection(*UPSTREAM)
+    try:
+        data = {"text": text}
+        if voice:
+            data["voice"] = voice
+        write_event(writer, "synthesize", data)
+        await writer.drain()
+        while True:
+            event = await read_event(reader)
+            if event is None:
+                break
+            kind, data, payload = event
+            if kind == "audio-start":
+                if not state["started"]:
+                    write_event(client, kind, data)
+                    state["started"] = True
+            elif kind == "audio-chunk":
+                write_event(client, kind, data, payload)
+                await client.drain()
+            elif kind == "audio-stop":
+                break
+            elif kind == "error":
+                log.warning("upstream error for %r: %s", text[:40], data)
+                break
+    finally:
+        writer.close()
+
+
+async def passthrough(kind, data, payload, client):
+    """A plain request: relay it and its reply events unchanged."""
+    reader, writer = await asyncio.open_connection(*UPSTREAM)
+    try:
+        write_event(writer, kind, data, payload)
+        await writer.drain()
+        while True:
+            event = await read_event(reader)
+            if event is None:
+                break
+            write_event(client, *event)
+            await client.drain()
+            if event[0] in ("audio-stop", "error", "info"):
+                break
+    finally:
+        writer.close()
+
+
+async def handle(reader, client):
+    info_cache = None
+    session = None  # streaming session: {"voice", "buffer", "queue", "worker", "state"}
+
+    async def worker(s):
+        while True:
+            text = await s["queue"].get()
+            if text is None:
+                break
+            await synthesize_upstream(text, s["voice"], client, s["state"])
+        if not s["state"]["started"]:  # nothing was said: still a valid, empty stream
+            write_event(client, "audio-start", {"rate": 24000, "width": 2, "channels": 1})
+        write_event(client, "audio-stop")
+        write_event(client, "synthesize-stopped")
+        await client.drain()
+
+    def take_sentences(s, final=False):
+        pieces = []
+        while True:
+            match = None
+            for m in SENTENCE_END.finditer(s["buffer"]):
+                if m.end() >= MIN_CHARS:
+                    match = m
+                    break
+            if not match:
+                break
+            pieces.append(s["buffer"][: match.end()].strip())
+            s["buffer"] = s["buffer"][match.end():]
+        if final and s["buffer"].strip():
+            pieces.append(s["buffer"].strip())
+            s["buffer"] = ""
+        for piece in pieces:
+            if piece:
+                s["queue"].put_nowait(piece)
+
+    try:
+        while True:
+            event = await read_event(reader)
+            if event is None:
+                break
+            kind, data, payload = event
+            if kind == "describe":
+                if info_cache is None:
+                    info_cache = await upstream_info()
+                    for program in info_cache.get("tts", []):
+                        program["supports_synthesize_streaming"] = True
+                write_event(client, "info", info_cache)
+                await client.drain()
+            elif kind == "synthesize-start":
+                session = {"voice": data.get("voice"), "buffer": "", "queue": asyncio.Queue(),
+                           "state": {"started": False}}
+                session["worker"] = asyncio.create_task(worker(session))
+            elif kind == "synthesize-chunk" and session:
+                session["buffer"] += data.get("text", "")
+                take_sentences(session)
+            elif kind == "synthesize" and session:
+                pass  # the full text, sent only for clients without streaming
+            elif kind == "synthesize-stop" and session:
+                take_sentences(session, final=True)
+                session["queue"].put_nowait(None)
+                await session["worker"]
+                session = None
+            else:
+                await passthrough(kind, data, payload, client)
+    except (ConnectionError, asyncio.IncompleteReadError) as err:
+        log.debug("client gone: %s", err)
+    finally:
+        if session:
+            session["worker"].cancel()
+        client.close()
+
+
+async def main():
+    logging.basicConfig(level=os.environ.get("PROXY_LOG", "INFO"), format="stream_proxy: %(message)s")
+    # Listen only once the upstream answers, so Home Assistant never sees a half-ready service.
+    while True:
+        try:
+            await upstream_info()
+            break
+        except OSError:
+            await asyncio.sleep(2)
+    server = await asyncio.start_server(handle, "0.0.0.0", LISTEN_PORT)
+    log.info("Text-Streaming aktiv auf Port %s (Pocket TTS intern auf %s)", LISTEN_PORT, UPSTREAM[1])
+    async with server:
+        await server.serve_forever()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        sys.exit(0)

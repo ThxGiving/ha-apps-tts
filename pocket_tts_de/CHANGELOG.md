@@ -1,3 +1,7 @@
+## 1.1.0
+
+- Text-Streaming: Längere Antworten (z. B. von ChatGPT) werden Satz für Satz gesprochen, sobald der erste Satz da ist, statt erst nach der ganzen Antwort. Die App meldet sich bei Home Assistant als streamingfähig.
+
 ## 1.0.2
 
 - Neues Icon auch in bestehenden Installationen.

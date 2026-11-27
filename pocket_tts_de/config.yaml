@@ -1,5 +1,5 @@
 name: Pocket TTS Deutsch
-version: "1.0.2"
+version: "1.1.0"
 slug: pocket_tts_de
 description: Lokale deutsche Sprachausgabe mit Kyutai Pocket TTS (Rust, Wyoming)
 url: https://github.com/ThxGiving/ha-apps-tts/tree/main/pocket_tts_de

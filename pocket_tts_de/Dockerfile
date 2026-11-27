@@ -7,12 +7,13 @@ FROM ${UPSTREAM_IMAGE} AS upstream
 # Same Debian release as the upstream build stage, so the glibc matches.
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl jq \
+    && apt-get install -y --no-install-recommends ca-certificates curl jq python3-minimal \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=upstream /usr/local/bin/pocket-tts-wyoming /usr/local/bin/pocket-tts-wyoming
 COPY --from=upstream /usr/share/licenses /usr/share/licenses
 COPY run.sh /run.sh
-RUN chmod 0755 /run.sh
+COPY stream_proxy.py /stream_proxy.py
+RUN chmod 0755 /run.sh /stream_proxy.py
 
 ARG BUILD_VERSION=dev
 ARG UPSTREAM_REF=unknown

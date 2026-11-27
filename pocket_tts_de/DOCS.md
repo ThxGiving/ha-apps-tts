@@ -8,6 +8,14 @@ Beim ersten Start lädt die App das deutsche Modell und die Stimmen (einige
 hundert MB) nach `/data`; danach läuft sie ohne Internet. Sobald der Dienst
 bereit ist, meldet er sich bei Home Assistant als Wyoming-Dienst an.
 
+## Streaming
+
+Der Pocket-TTS-Server streamt seinen Ton, nimmt Text aber nur am Stück an. Ein
+kleines Zwischenstück in der App (`stream_proxy.py`) nimmt den Text von Home
+Assistant stückweise entgegen, gibt jeden fertigen Satz sofort an den Server
+weiter und reicht den Ton als einen durchgehenden Strom zurück. So beginnt eine
+lange Antwort eines Sprachmodells schon nach dem ersten Satz.
+
 ## Einstellungen
 
 | Einstellung | Bedeutung |
