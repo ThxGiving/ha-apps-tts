@@ -50,7 +50,5 @@ Home Assistant bietet das Update an.
     [BigScience Open RAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE)
     – einschließlich seiner Nutzungsbeschränkungen.
 
-Die Icons stammen aus den Projekten von Marco Taylor (MIT).
-
 Dank an Kyutai, Supertone und Marco Taylor, auf deren Arbeit diese Apps nur
 aufsetzen.

@@ -1,8 +1,9 @@
 name: Upstream
 
 # Daily check for new upstream versions. A change pins the new commit/digest,
-# raises the app's patch version (so Home Assistant offers an update), notes it
-# in the CHANGELOG and starts the build.
+# raises the app's patch version and notes it in the CHANGELOG on the branch
+# "upstream-update"; the images are built from that branch, and only then is it
+# merged into main, so Home Assistant never offers an update without an image.
 on:
   schedule:
     - cron: "17 4 * * *"
@@ -10,11 +11,13 @@ on:
 
 permissions:
   contents: write
-  actions: write
+  packages: write
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -51,16 +54,32 @@ jobs:
             bump supertonic3_de "Neues Image von ${UPSTREAM_REPO}: ${digest:7:12}"
           fi
 
+          if [ -n "$changed" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -b upstream-update
+            git commit -am "Upstream-Update:${changed}"
+            git push -f origin upstream-update
+          fi
           echo "changed=${changed# }" >> "$GITHUB_OUTPUT"
 
-      - name: Commit and build
-        if: steps.check.outputs.changed != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  build:
+    needs: check
+    if: needs.check.outputs.changed != ''
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: upstream-update
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge into main
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Upstream-Update: ${{ steps.check.outputs.changed }}"
-          git push
-          # Pushes made with GITHUB_TOKEN start no workflows; a dispatch does.
-          gh workflow run build.yml --ref main
+          git fetch origin upstream-update
+          git merge --ff-only origin/upstream-update
+          git push origin HEAD:main
+          git push origin --delete upstream-update

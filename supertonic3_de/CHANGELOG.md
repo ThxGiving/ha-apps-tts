@@ -1,7 +1,7 @@
 ## 1.0.1
 
 - Neue Einstellung „Vorlauf (ms)“, Standard 1000 statt 3500: die Antwort beginnt früher.
-- Icon und Logo (von marco-taylor/supertonic3-tts-german-wyoming).
+- Eigenes Icon und Logo, gut erkennbar auch auf hellem Hintergrund.
 
 ## 1.0.0
 

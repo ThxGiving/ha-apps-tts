@@ -3,14 +3,22 @@ name: Build
 # Builds the app images and pushes them to ghcr.io. A version that already
 # exists in the registry is not built again, so pushes that change nothing in
 # an app (or a re-run) are cheap.
+# Releases: a new version is pushed to a branch first; once its image exists
+# it is merged into main, the branch Home Assistant reads. So Home Assistant
+# never offers a version whose image is still being built.
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "pocket_tts_de/**"
       - "supertonic3_de/**"
       - ".github/workflows/build.yml"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -25,6 +33,8 @@ jobs:
         app: [pocket_tts_de, supertonic3_de]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Read app metadata
         id: meta
