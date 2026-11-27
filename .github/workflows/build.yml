@@ -53,8 +53,15 @@ jobs:
       - name: Build upstream Pocket TTS (pinned commit, target-cpu=gracemont)
         if: matrix.app == 'pocket_tts_de' && steps.exists.outputs.skip != 'true'
         run: |
-          docker build --target runtime -t pocket-tts-upstream:local \
-            "https://github.com/${{ steps.meta.outputs.upstream_repo }}.git#${{ steps.meta.outputs.upstream_ref }}"
+          git init -q upstream && cd upstream
+          git fetch -q --depth 1 "https://github.com/${{ steps.meta.outputs.upstream_repo }}.git" "${{ steps.meta.outputs.upstream_ref }}"
+          git checkout -q FETCH_HEAD
+          # Home Assistant asks for "de" as often as for "de-DE"; the server
+          # accepts both in a request but only advertised "de-DE", so a pipeline
+          # set to "de" stalled. Advertise both.
+          sed -i 's/"languages":\["de-DE"\]/"languages":["de","de-DE"]/' crates/pocket-tts-wyoming/src/server.rs
+          grep -q '"languages":\["de","de-DE"\]' crates/pocket-tts-wyoming/src/server.rs
+          docker build --target runtime -t pocket-tts-upstream:local .
           echo "UPSTREAM_IMAGE=pocket-tts-upstream:local" >> "$GITHUB_ENV"
           echo "UPSTREAM_LABEL=${{ steps.meta.outputs.upstream_ref }}" >> "$GITHUB_ENV"
 

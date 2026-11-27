@@ -1,3 +1,8 @@
+## 1.0.1
+
+- Meldet die Sprache als „de“ und „de-DE“: Pipelines und Automationen mit „de“ funktionieren jetzt (vorher blieb die Anfrage hängen).
+- Icon und Logo (von marco-taylor/pocket-tts-german-wyoming).
+
 ## 1.0.0
 
 - Erste Version: marco-taylor/pocket-tts-german-wyoming 550627d, deutsche Stimmen, Wyoming-Anmeldung bei Home Assistant.

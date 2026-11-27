@@ -16,6 +16,7 @@ export TTS_SPEED="$(opt speed 1.0)"
 export TTS_STEPS="$(opt steps 5)"
 export TTS_THREADS="$(opt threads 4)"
 export TTS_STREAMING="$(opt streaming true)"
+export TTS_STREAM_PREFILL_MS="$(opt prefill_ms 1000)"
 export TTS_GERMAN_NORMALIZATION="$(opt german_normalization true)"
 export TTS_CONCURRENT_REQUESTS=1
 export MODEL_DIR=/data/models

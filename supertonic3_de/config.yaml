@@ -1,5 +1,5 @@
 name: Supertonic 3 Deutsch
-version: "1.0.0"
+version: "1.0.1"
 slug: supertonic3_de
 description: Lokale deutsche Sprachausgabe mit Supertonic 3 (Rust, Wyoming, deutsche Zahlenaufbereitung)
 url: https://github.com/ThxGiving/ha-apps-tts/tree/main/supertonic3_de
@@ -20,6 +20,7 @@ options:
   steps: 5
   threads: 4
   streaming: true
+  prefill_ms: 1000
   german_normalization: true
   log_level: info
 schema:
@@ -28,5 +29,6 @@ schema:
   steps: int(5,12)
   threads: int(1,4)
   streaming: bool
+  prefill_ms: int(0,5000)
   german_normalization: bool
   log_level: list(error|warn|info|debug)

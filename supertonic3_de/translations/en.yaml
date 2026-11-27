@@ -9,6 +9,8 @@ configuration:
     name: Threads
   streaming:
     name: Streaming
+  prefill_ms:
+    name: Prefill (ms)
   german_normalization:
     name: German normalization
   log_level:

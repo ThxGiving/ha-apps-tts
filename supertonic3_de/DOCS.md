@@ -18,6 +18,7 @@ der Rest noch berechnet wird (Streaming).
 | `steps` | Rechenschritte 5–12: mehr ist etwas sauberer, aber langsamer. |
 | `threads` | Rechenkerne 1–4. |
 | `streaming` | Ausgabe Satz für Satz, statt erst alles zu berechnen. |
+| `prefill_ms` | So viel Audio (ms) wird gesammelt, bevor die Wiedergabe beginnt; kleiner = schneller. |
 | `german_normalization` | Deutsche Aufbereitung von Zahlen, Uhrzeiten und Einheiten. |
 | `log_level` | Ausführlichkeit des Protokolls. |
 
