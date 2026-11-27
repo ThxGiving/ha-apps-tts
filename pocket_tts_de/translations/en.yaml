@@ -1,0 +1,13 @@
+configuration:
+  voice:
+    name: Voice
+  speed:
+    name: Speed
+  threads:
+    name: Threads
+  quantize:
+    name: Quantized model (Q8)
+  normalize:
+    name: German normalization
+  log_level:
+    name: Log level

@@ -1,0 +1,66 @@
+name: Upstream
+
+# Daily check for new upstream versions. A change pins the new commit/digest,
+# raises the app's patch version (so Home Assistant offers an update), notes it
+# in the CHANGELOG and starts the build.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for new upstream versions
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          changed=""
+          bump() {  # app, text for the changelog
+            local app="$1" note="$2" old new
+            old=$(yq -r .version "$app/config.yaml")
+            new=$(echo "$old" | awk -F. '{printf "%d.%d.%d", $1, $2, $3 + 1}')
+            yq -i ".version = \"$new\"" "$app/config.yaml"
+            printf '## %s\n\n- %s\n\n%s\n' "$new" "$note" "$(cat "$app/CHANGELOG.md")" > "$app/CHANGELOG.md"
+            changed="$changed $app"
+          }
+
+          # Pocket TTS: newest commit of the upstream default branch.
+          . pocket_tts_de/upstream.env
+          latest=$(gh api "repos/${UPSTREAM_REPO}/commits/HEAD" --jq .sha)
+          if [ "$latest" != "$UPSTREAM_REF" ]; then
+            sed -i "s/^UPSTREAM_REF=.*/UPSTREAM_REF=${latest}/" pocket_tts_de/upstream.env
+            bump pocket_tts_de "Neue Version von ${UPSTREAM_REPO}: ${latest:0:7}"
+          fi
+
+          # Supertonic 3: digest of the upstream image's latest tag.
+          . supertonic3_de/upstream.env
+          base="ghcr.io/${UPSTREAM_REPO}"
+          digest="sha256:$(docker buildx imagetools inspect --raw "${base}:latest" | sha256sum | cut -d' ' -f1)"
+          if [ "${base}@${digest}" != "$UPSTREAM_IMAGE" ]; then
+            sed -i "s|^UPSTREAM_IMAGE=.*|UPSTREAM_IMAGE=${base}@${digest}|" supertonic3_de/upstream.env
+            bump supertonic3_de "Neues Image von ${UPSTREAM_REPO}: ${digest:7:12}"
+          fi
+
+          echo "changed=${changed# }" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and build
+        if: steps.check.outputs.changed != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Upstream-Update: ${{ steps.check.outputs.changed }}"
+          git push
+          # Pushes made with GITHUB_TOKEN start no workflows; a dispatch does.
+          gh workflow run build.yml --ref main

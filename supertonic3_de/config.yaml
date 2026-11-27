@@ -1,0 +1,32 @@
+name: Supertonic 3 Deutsch
+version: "1.0.0"
+slug: supertonic3_de
+description: Lokale deutsche Sprachausgabe mit Supertonic 3 (Rust, Wyoming, deutsche Zahlenaufbereitung)
+url: https://github.com/ThxGiving/ha-apps-tts/tree/main/supertonic3_de
+arch:
+  - amd64
+image: ghcr.io/thxgiving/ha-supertonic3-de
+init: false
+startup: services
+boot: auto
+discovery:
+  - wyoming
+backup_exclude:
+  - models/*
+  - voices/*
+options:
+  voice: F1
+  speed: 1.0
+  steps: 5
+  threads: 4
+  streaming: true
+  german_normalization: true
+  log_level: info
+schema:
+  voice: list(F1|F2|F3|F4|F5|M1|M2|M3|M4|M5)
+  speed: float(0.8,1.2)
+  steps: int(5,12)
+  threads: int(1,4)
+  streaming: bool
+  german_normalization: bool
+  log_level: list(error|warn|info|debug)

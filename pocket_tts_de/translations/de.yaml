@@ -1,0 +1,19 @@
+configuration:
+  voice:
+    name: Stimme
+    description: Standardstimme (juergen ist eine deutsche Männerstimme). Jede Sprachassistent-Pipeline kann eine andere wählen.
+  speed:
+    name: Sprechtempo
+    description: 0,8 (langsamer) bis 1,2 (schneller).
+  threads:
+    name: Rechenkerne
+    description: 1–4. Auf einem N100/N150 ist 2 ein guter Wert.
+  quantize:
+    name: Kleineres Modell (Q8)
+    description: Schneller und sparsamer, kaum hörbarer Unterschied.
+  normalize:
+    name: Deutsche Zahlenaufbereitung
+    description: Zahlen, Uhrzeiten und Einheiten deutsch aussprechen.
+  log_level:
+    name: Protokoll
+    description: Ausführlichkeit der Protokollausgabe.

@@ -1,0 +1,15 @@
+configuration:
+  voice:
+    name: Voice
+  speed:
+    name: Speed
+  steps:
+    name: Steps
+  threads:
+    name: Threads
+  streaming:
+    name: Streaming
+  german_normalization:
+    name: German normalization
+  log_level:
+    name: Log level

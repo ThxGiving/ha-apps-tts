@@ -1,0 +1,79 @@
+name: Build
+
+# Builds the app images and pushes them to ghcr.io. A version that already
+# exists in the registry is not built again, so pushes that change nothing in
+# an app (or a re-run) are cheap.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pocket_tts_de/**"
+      - "supertonic3_de/**"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [pocket_tts_de, supertonic3_de]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read app metadata
+        id: meta
+        run: |
+          set -a; . "${{ matrix.app }}/upstream.env"; set +a
+          echo "version=$(yq -r .version '${{ matrix.app }}/config.yaml')" >> "$GITHUB_OUTPUT"
+          echo "image=$(yq -r .image '${{ matrix.app }}/config.yaml')" >> "$GITHUB_OUTPUT"
+          echo "upstream_repo=${UPSTREAM_REPO}" >> "$GITHUB_OUTPUT"
+          echo "upstream_ref=${UPSTREAM_REF:-}" >> "$GITHUB_OUTPUT"
+          echo "upstream_image=${UPSTREAM_IMAGE:-}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Skip if this version exists
+        id: exists
+        run: |
+          if docker manifest inspect "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Version ${{ steps.meta.outputs.version }} gibt es schon, nichts zu bauen."
+          fi
+
+      - name: Build upstream Pocket TTS (pinned commit, target-cpu=gracemont)
+        if: matrix.app == 'pocket_tts_de' && steps.exists.outputs.skip != 'true'
+        run: |
+          docker build --target runtime -t pocket-tts-upstream:local \
+            "https://github.com/${{ steps.meta.outputs.upstream_repo }}.git#${{ steps.meta.outputs.upstream_ref }}"
+          echo "UPSTREAM_IMAGE=pocket-tts-upstream:local" >> "$GITHUB_ENV"
+          echo "UPSTREAM_LABEL=${{ steps.meta.outputs.upstream_ref }}" >> "$GITHUB_ENV"
+
+      - name: Use pinned upstream Supertonic image
+        if: matrix.app == 'supertonic3_de' && steps.exists.outputs.skip != 'true'
+        run: |
+          echo "UPSTREAM_IMAGE=${{ steps.meta.outputs.upstream_image }}" >> "$GITHUB_ENV"
+          echo "UPSTREAM_LABEL=${{ steps.meta.outputs.upstream_image }}" >> "$GITHUB_ENV"
+
+      - name: Build and push app image
+        if: steps.exists.outputs.skip != 'true'
+        run: |
+          image="${{ steps.meta.outputs.image }}"
+          version="${{ steps.meta.outputs.version }}"
+          docker build \
+            --build-arg UPSTREAM_IMAGE="${UPSTREAM_IMAGE}" \
+            --build-arg BUILD_VERSION="${version}" \
+            --build-arg UPSTREAM_REF="${UPSTREAM_LABEL}" \
+            -t "${image}:${version}" -t "${image}:latest" \
+            "${{ matrix.app }}"
+          docker push "${image}:${version}"
+          docker push "${image}:latest"

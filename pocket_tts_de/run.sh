@@ -1,0 +1,44 @@
+#!/bin/bash
+# Start script of the Pocket TTS Deutsch app: options from Home Assistant into
+# the upstream server's environment, models and voices kept under /data, and
+# the Wyoming service announced to Home Assistant once it accepts connections.
+set -euo pipefail
+
+OPTIONS=/data/options.json
+PORT=10204
+opt() { jq -r --arg k "$1" --arg d "$2" '.[$k] // $d | tostring' "$OPTIONS" 2>/dev/null || echo "$2"; }
+
+mkdir -p /data/models /data/voices
+
+export POCKET_TTS_LANGUAGE=german
+export POCKET_TTS_VOICE="$(opt voice juergen)"
+export POCKET_TTS_SPEED="$(opt speed 1.0)"
+export POCKET_TTS_THREADS="$(opt threads 2)"
+export POCKET_TTS_QUANTIZE="$(opt quantize true)"
+export POCKET_TTS_NORMALIZE="$(opt normalize true)"
+export POCKET_TTS_NORMALIZER=safe
+export POCKET_TTS_DOWNLOAD_VOICES=true
+export POCKET_TTS_MODELS_DIR=/data/models
+export POCKET_TTS_VOICES_DIR=/data/voices
+export WYOMING_HOST=0.0.0.0
+export WYOMING_PORT="$PORT"
+export RUST_LOG="$(opt log_level info)"
+export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+
+echo "Pocket TTS Deutsch: Stimme ${POCKET_TTS_VOICE}, Tempo ${POCKET_TTS_SPEED}, ${POCKET_TTS_THREADS} Threads"
+
+announce() {
+    # The first start downloads the model (several minutes): wait for the port.
+    until (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null; do sleep 5; done
+    if [ -n "${SUPERVISOR_TOKEN:-}" ]; then
+        curl -fsS -X POST "http://supervisor/discovery" \
+            -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"service\":\"wyoming\",\"config\":{\"uri\":\"tcp://$(hostname):${PORT}\"}}" >/dev/null \
+            && echo "Wyoming bei Home Assistant angemeldet: tcp://$(hostname):${PORT}" \
+            || echo "Anmeldung bei Home Assistant fehlgeschlagen"
+    fi
+}
+announce &
+
+exec /usr/local/bin/pocket-tts-wyoming

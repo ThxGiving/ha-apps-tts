@@ -1,0 +1,22 @@
+configuration:
+  voice:
+    name: Stimme
+    description: F1–F5 sind Frauenstimmen, M1–M5 Männerstimmen. Jede Sprachassistent-Pipeline kann eine andere wählen.
+  speed:
+    name: Sprechtempo
+    description: 0,8 (langsamer) bis 1,2 (schneller).
+  steps:
+    name: Rechenschritte
+    description: 5–12. Mehr klingt etwas sauberer, dauert aber länger.
+  threads:
+    name: Rechenkerne
+    description: 1–4.
+  streaming:
+    name: Streaming
+    description: Satz für Satz ausgeben, statt erst alles zu berechnen.
+  german_normalization:
+    name: Deutsche Zahlenaufbereitung
+    description: Zahlen, Uhrzeiten und Einheiten deutsch aussprechen.
+  log_level:
+    name: Protokoll
+    description: Ausführlichkeit der Protokollausgabe.

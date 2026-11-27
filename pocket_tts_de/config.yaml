@@ -1,0 +1,30 @@
+name: Pocket TTS Deutsch
+version: "1.0.0"
+slug: pocket_tts_de
+description: Lokale deutsche Sprachausgabe mit Kyutai Pocket TTS (Rust, Wyoming)
+url: https://github.com/ThxGiving/ha-apps-tts/tree/main/pocket_tts_de
+arch:
+  - amd64
+image: ghcr.io/thxgiving/ha-pocket-tts-de
+init: false
+startup: services
+boot: auto
+discovery:
+  - wyoming
+backup_exclude:
+  - models/*
+  - voices/*
+options:
+  voice: juergen
+  speed: 1.0
+  threads: 2
+  quantize: true
+  normalize: true
+  log_level: info
+schema:
+  voice: list(alba|anna|azelma|bill_boerst|caro_davy|charles|cosette|daan|eponine|estelle|eve|fantine|george|giovanni|jane|javert|jean|juergen|lola|marius|mary|michael|paul|peter_yearsley|rafael|stuart_bell|vera)
+  speed: float(0.8,1.2)
+  threads: int(1,4)
+  quantize: bool
+  normalize: bool
+  log_level: list(error|warn|info|debug)
