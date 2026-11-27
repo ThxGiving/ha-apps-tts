@@ -1,3 +1,7 @@
+## 1.1.1
+
+- Behebt den Start von 1.1.0: vollständiges Python statt python3-minimal (dort fehlt asyncio).
+
 ## 1.1.0
 
 - Text-Streaming: Längere Antworten (z. B. von ChatGPT) werden Satz für Satz gesprochen, sobald der erste Satz da ist, statt erst nach der ganzen Antwort. Die App meldet sich bei Home Assistant als streamingfähig.

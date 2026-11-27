@@ -7,7 +7,7 @@ FROM ${UPSTREAM_IMAGE} AS upstream
 # Same Debian release as the upstream build stage, so the glibc matches.
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl jq python3-minimal \
+    && apt-get install -y --no-install-recommends ca-certificates curl jq python3 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=upstream /usr/local/bin/pocket-tts-wyoming /usr/local/bin/pocket-tts-wyoming
 COPY --from=upstream /usr/share/licenses /usr/share/licenses
