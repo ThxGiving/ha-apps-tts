@@ -1,3 +1,7 @@
+## 1.2.1
+
+- Lautstärke-Anhebung standardmäßig aus (0 dB): Bei +14 dB greift der Begrenzer hörbar ein. Lautere Ansagen besser über die Ansage-Lautstärke des Lautsprechers einstellen.
+
 ## 1.2.0
 
 - Lautere Sprachausgabe: Neue Einstellung „Lautstärke-Anhebung“ (Standard +14 dB). Ansagen und Antworten waren mit etwa −31 LUFS viel leiser als Musik; jetzt etwa −17 LUFS. Ein weicher Begrenzer hält die Spitzen unter −1 dBFS.

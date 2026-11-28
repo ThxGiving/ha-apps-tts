@@ -26,7 +26,7 @@ export POCKET_TTS_VOICES_DIR=/data/voices
 export WYOMING_HOST=127.0.0.1
 export WYOMING_PORT="$UPSTREAM_PORT"
 export PROXY_PORT="$PORT"
-export PROXY_VOLUME_DB="$(opt volume_db 14)"
+export PROXY_VOLUME_DB="$(opt volume_db 0)"
 export UPSTREAM_PORT
 export RUST_LOG="$(opt log_level info)"
 export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt

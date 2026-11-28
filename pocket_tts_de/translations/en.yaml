@@ -11,6 +11,6 @@ configuration:
     name: German normalization
   volume_db:
     name: Volume boost (dB)
-    description: 0–20 dB. Pocket TTS speaks quietly; 14 dB brings announcements close to music loudness. A limiter prevents clipping.
+    description: 0–20 dB (default 0). Boosts the speech; a limiter catches the peaks. For louder announcements, raising the speaker's announcement volume is usually the cleaner choice.
   log_level:
     name: Log level
