@@ -1,3 +1,7 @@
+## 1.2.2
+
+- Kein Klicken mehr zwischen den Sätzen: Der Pocket-TTS-Server hängt an jede Teilsynthese einen kurzen Tick an, der bei gestreamten Antworten nach jedem Satz zu hören war. Der Streaming-Proxy blendet das Ende jedes Satzes jetzt über 100 ms aus (in der Satzpause, die Sprache bleibt unverändert).
+
 ## 1.2.1
 
 - Lautstärke-Anhebung standardmäßig aus (0 dB): Bei +14 dB greift der Begrenzer hörbar ein. Lautere Ansagen besser über die Ansage-Lautstärke des Lautsprechers einstellen.

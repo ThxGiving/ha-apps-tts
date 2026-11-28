@@ -34,6 +34,7 @@ VOLUME_DB = float(os.environ.get("PROXY_VOLUME_DB", "0"))
 GAIN = 10 ** (VOLUME_DB / 20)
 LIMIT_AT = 0.75
 CEILING = 0.9  # about -1 dBFS: room for the peaks between samples
+FADE_SECONDS = float(os.environ.get("PROXY_FADE_SECONDS", "0.1"))
 
 log = logging.getLogger("stream_proxy")
 
@@ -98,9 +99,32 @@ async def upstream_info():
         writer.close()
 
 
+def faded_out(data, payload):
+    """The end of one sentence's audio faded to silence over FADE_SECONDS: the
+    server leaves a short tick at the end of every synthesis, which is heard
+    between the sentences of a streamed answer (16-bit PCM only)."""
+    if not payload or int(data.get("width", 2)) != 2:
+        return payload
+    samples = array.array("h")
+    samples.frombytes(payload[: len(payload) // 2 * 2])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    channels = max(1, int(data.get("channels", 1)))
+    n = min(len(samples), int(FADE_SECONDS * int(data.get("rate", 24000))) * channels)
+    start = len(samples) - n
+    for i in range(n):
+        g = 0.5 * (1 + math.cos(math.pi * (i // channels) / max(1, n // channels)))
+        samples[start + i] = int(samples[start + i] * g)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    return samples.tobytes()
+
+
 async def synthesize_upstream(text, voice, client, state):
-    """One upstream synthesis; its audio is forwarded into the client's stream."""
+    """One upstream synthesis; its audio is forwarded into the client's stream,
+    the last FADE_SECONDS held back and faded out (see faded_out)."""
     reader, writer = await asyncio.open_connection(*UPSTREAM)
+    held, fmt = bytearray(), {}
     try:
         data = {"text": text}
         if voice:
@@ -117,13 +141,23 @@ async def synthesize_upstream(text, voice, client, state):
                     write_event(client, kind, data)
                     state["started"] = True
             elif kind == "audio-chunk":
-                write_event(client, kind, data, louder(data, payload))
-                await client.drain()
+                fmt = {k: data[k] for k in ("rate", "width", "channels") if k in data}
+                held += louder(data, payload)
+                keep = int(FADE_SECONDS * int(fmt.get("rate", 24000))) * int(fmt.get("width", 2)) * int(fmt.get("channels", 1))
+                if len(held) > keep:
+                    cut = len(held) - keep
+                    cut -= cut % (int(fmt.get("width", 2)) * int(fmt.get("channels", 1)))
+                    write_event(client, kind, fmt, bytes(held[:cut]))
+                    del held[:cut]
+                    await client.drain()
             elif kind == "audio-stop":
                 break
             elif kind == "error":
                 log.warning("upstream error for %r: %s", text[:40], data)
                 break
+        if held:
+            write_event(client, "audio-chunk", fmt, faded_out(fmt, bytes(held)))
+            await client.drain()
     finally:
         writer.close()
 
