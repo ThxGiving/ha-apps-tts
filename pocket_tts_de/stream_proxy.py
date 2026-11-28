@@ -35,6 +35,7 @@ GAIN = 10 ** (VOLUME_DB / 20)
 LIMIT_AT = 0.75
 CEILING = 0.9  # about -1 dBFS: room for the peaks between samples
 FADE_SECONDS = float(os.environ.get("PROXY_FADE_SECONDS", "0.1"))
+FADE_IN_SECONDS = float(os.environ.get("PROXY_FADE_IN_SECONDS", "0.06"))
 
 log = logging.getLogger("stream_proxy")
 
@@ -99,32 +100,42 @@ async def upstream_info():
         writer.close()
 
 
-def faded_out(data, payload):
-    """The end of one sentence's audio faded to silence over FADE_SECONDS: the
-    server leaves a short tick at the end of every synthesis, which is heard
-    between the sentences of a streamed answer (16-bit PCM only)."""
-    if not payload or int(data.get("width", 2)) != 2:
+def faded(data, payload, seconds, at_end):
+    """payload with its first (at_end False) or last seconds faded from or to
+    silence (raised cosine). The server leaves a short tick at the start and
+    at the end of every synthesis, heard between the sentences of a streamed
+    answer; both lie in the quiet around the speech (16-bit PCM only)."""
+    if not payload or seconds <= 0 or int(data.get("width", 2)) != 2:
         return payload
     samples = array.array("h")
     samples.frombytes(payload[: len(payload) // 2 * 2])
     if sys.byteorder != "little":
         samples.byteswap()
     channels = max(1, int(data.get("channels", 1)))
-    n = min(len(samples), int(FADE_SECONDS * int(data.get("rate", 24000))) * channels)
-    start = len(samples) - n
-    for i in range(n):
-        g = 0.5 * (1 + math.cos(math.pi * (i // channels) / max(1, n // channels)))
-        samples[start + i] = int(samples[start + i] * g)
+    frames = min(len(samples) // channels, int(seconds * int(data.get("rate", 24000))))
+    first = len(samples) // channels - frames if at_end else 0
+    for f in range(frames):
+        g = 0.5 * (1 - math.cos(math.pi * f / max(1, frames)))  # 0 -> 1
+        if at_end:
+            g = 1 - g
+        for c in range(channels):
+            i = (first + f) * channels + c
+            samples[i] = int(samples[i] * g)
     if sys.byteorder != "little":
         samples.byteswap()
     return samples.tobytes()
 
 
+def faded_out(data, payload):
+    return faded(data, payload, FADE_SECONDS, True)
+
+
 async def synthesize_upstream(text, voice, client, state):
     """One upstream synthesis; its audio is forwarded into the client's stream,
-    the last FADE_SECONDS held back and faded out (see faded_out)."""
+    its first FADE_IN_SECONDS faded in and the last FADE_SECONDS held back and
+    faded out (see faded)."""
     reader, writer = await asyncio.open_connection(*UPSTREAM)
-    held, fmt = bytearray(), {}
+    held, fmt, opened = bytearray(), {}, False
     try:
         data = {"text": text}
         if voice:
@@ -143,7 +154,13 @@ async def synthesize_upstream(text, voice, client, state):
             elif kind == "audio-chunk":
                 fmt = {k: data[k] for k in ("rate", "width", "channels") if k in data}
                 held += louder(data, payload)
-                keep = int(FADE_SECONDS * int(fmt.get("rate", 24000))) * int(fmt.get("width", 2)) * int(fmt.get("channels", 1))
+                per_second = int(fmt.get("rate", 24000)) * int(fmt.get("width", 2)) * int(fmt.get("channels", 1))
+                keep = int(FADE_SECONDS * per_second)
+                if not opened:
+                    if len(held) < keep + int(FADE_IN_SECONDS * per_second):
+                        continue
+                    held[:] = faded(fmt, bytes(held), FADE_IN_SECONDS, False)
+                    opened = True
                 if len(held) > keep:
                     cut = len(held) - keep
                     cut -= cut % (int(fmt.get("width", 2)) * int(fmt.get("channels", 1)))
@@ -156,6 +173,8 @@ async def synthesize_upstream(text, voice, client, state):
                 log.warning("upstream error for %r: %s", text[:40], data)
                 break
         if held:
+            if not opened:
+                held[:] = faded(fmt, bytes(held), FADE_IN_SECONDS, False)
             write_event(client, "audio-chunk", fmt, faded_out(fmt, bytes(held)))
             await client.drain()
     finally:
@@ -163,8 +182,10 @@ async def synthesize_upstream(text, voice, client, state):
 
 
 async def passthrough(kind, data, payload, client):
-    """A plain request: relay it and its reply events unchanged."""
+    """A plain request: relay it and its reply events, the first audio chunk
+    faded in (the start tick, see faded)."""
     reader, writer = await asyncio.open_connection(*UPSTREAM)
+    first = True
     try:
         write_event(writer, kind, data, payload)
         await writer.drain()
@@ -175,6 +196,9 @@ async def passthrough(kind, data, payload, client):
             kind, data, payload = event
             if kind == "audio-chunk":
                 payload = louder(data, payload)
+                if first:
+                    payload = faded(data, payload, FADE_IN_SECONDS, False)
+                    first = False
             write_event(client, kind, data, payload)
             await client.drain()
             if event[0] in ("audio-stop", "error", "info"):

@@ -1,3 +1,7 @@
+## 1.2.3
+
+- Der Klick zwischen den Sätzen ist wirklich weg: Er sitzt in den ersten 10 ms jeder Synthese (nicht am Ende). Der Proxy blendet jetzt den Anfang jeder Synthese über 60 ms ein, auch bei normalen (nicht gestreamten) Ansagen.
+
 ## 1.2.2
 
 - Kein Klicken mehr zwischen den Sätzen: Der Pocket-TTS-Server hängt an jede Teilsynthese einen kurzen Tick an, der bei gestreamten Antworten nach jedem Satz zu hören war. Der Streaming-Proxy blendet das Ende jedes Satzes jetzt über 100 ms aus (in der Satzpause, die Sprache bleibt unverändert).
