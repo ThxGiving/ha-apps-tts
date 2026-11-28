@@ -25,6 +25,7 @@ lange Antwort eines Sprachmodells schon nach dem ersten Satz.
 | `threads` | Rechenkerne 1–4; 2 ist auf einem N100/N150 ein guter Wert. |
 | `quantize` | Kleineres Q8-Modell: schneller, kaum hörbarer Unterschied. |
 | `normalize` | Deutsche Aufbereitung von Zahlen, Uhrzeiten und Einheiten. |
+| `volume_db` | Lautstärke-Anhebung 0–20 dB (Standard 14). Pocket TTS spricht von sich aus sehr leise (etwa −31 LUFS); mit 14 dB liegen Ansagen ungefähr auf Musiklautstärke. Ein weicher Begrenzer verhindert Übersteuern. |
 | `log_level` | Ausführlichkeit des Protokolls. |
 
 ## Voraussetzung

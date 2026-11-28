@@ -12,9 +12,11 @@ chunks, a single audio-stop, then synthesize-stopped. Everything else
 
 Only the Python standard library is used.
 """
+import array
 import asyncio
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -25,8 +27,40 @@ UPSTREAM = ("127.0.0.1", int(os.environ.get("UPSTREAM_PORT", "10205")))
 # "21,3" stay whole. Very short pieces wait for more text (better prosody).
 SENTENCE_END = re.compile(r"[.!?;]+[\"'»“”)]*\s+|\n+")
 MIN_CHARS = int(os.environ.get("PROXY_MIN_CHARS", "12"))
+# Pocket TTS speaks quietly (about -31 LUFS, peaks near -11 dBFS) while music is
+# mastered at -8 to -14 LUFS. Every audio chunk gets this gain; a soft limiter
+# above LIMIT_AT of full scale keeps the peaks from clipping.
+VOLUME_DB = float(os.environ.get("PROXY_VOLUME_DB", "0"))
+GAIN = 10 ** (VOLUME_DB / 20)
+LIMIT_AT = 0.75
+CEILING = 0.9  # about -1 dBFS: room for the peaks between samples
 
 log = logging.getLogger("stream_proxy")
+
+
+def _limited(x):
+    """x (gain applied, full scale = 1.0) bent smoothly under CEILING above LIMIT_AT."""
+    m = abs(x)
+    if m <= LIMIT_AT:
+        return x
+    head = CEILING - LIMIT_AT
+    m = LIMIT_AT + head * math.tanh((m - LIMIT_AT) / head)
+    return m if x > 0 else -m
+
+
+def louder(data, payload):
+    """An audio-chunk payload with the volume gain applied (16-bit PCM only)."""
+    if GAIN == 1.0 or not payload or int(data.get("width", 2)) != 2:
+        return payload
+    samples = array.array("h")
+    samples.frombytes(payload[: len(payload) // 2 * 2])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    for i, s in enumerate(samples):
+        samples[i] = int(_limited(s * GAIN / 32768.0) * 32767)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    return samples.tobytes()
 
 
 async def read_event(reader):
@@ -83,7 +117,7 @@ async def synthesize_upstream(text, voice, client, state):
                     write_event(client, kind, data)
                     state["started"] = True
             elif kind == "audio-chunk":
-                write_event(client, kind, data, payload)
+                write_event(client, kind, data, louder(data, payload))
                 await client.drain()
             elif kind == "audio-stop":
                 break
@@ -104,7 +138,10 @@ async def passthrough(kind, data, payload, client):
             event = await read_event(reader)
             if event is None:
                 break
-            write_event(client, *event)
+            kind, data, payload = event
+            if kind == "audio-chunk":
+                payload = louder(data, payload)
+            write_event(client, kind, data, payload)
             await client.drain()
             if event[0] in ("audio-stop", "error", "info"):
                 break

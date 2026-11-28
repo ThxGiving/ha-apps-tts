@@ -9,5 +9,8 @@ configuration:
     name: Quantized model (Q8)
   normalize:
     name: German normalization
+  volume_db:
+    name: Volume boost (dB)
+    description: 0–20 dB. Pocket TTS speaks quietly; 14 dB brings announcements close to music loudness. A limiter prevents clipping.
   log_level:
     name: Log level

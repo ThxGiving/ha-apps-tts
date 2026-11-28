@@ -14,6 +14,9 @@ configuration:
   normalize:
     name: Deutsche Zahlenaufbereitung
     description: Zahlen, Uhrzeiten und Einheiten deutsch aussprechen.
+  volume_db:
+    name: Lautstärke-Anhebung (dB)
+    description: 0–20 dB. Pocket TTS spricht sehr leise; 14 dB bringt Ansagen etwa auf die Lautstärke von Musik. Ein Begrenzer verhindert Übersteuern.
   log_level:
     name: Protokoll
     description: Ausführlichkeit der Protokollausgabe.

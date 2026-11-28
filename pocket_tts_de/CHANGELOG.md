@@ -1,3 +1,7 @@
+## 1.2.0
+
+- Lautere Sprachausgabe: Neue Einstellung „Lautstärke-Anhebung“ (Standard +14 dB). Ansagen und Antworten waren mit etwa −31 LUFS viel leiser als Musik; jetzt etwa −17 LUFS. Ein weicher Begrenzer hält die Spitzen unter −1 dBFS.
+
 ## 1.1.1
 
 - Behebt den Start von 1.1.0: vollständiges Python statt python3-minimal (dort fehlt asyncio).
