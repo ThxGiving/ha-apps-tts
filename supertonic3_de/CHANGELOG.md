@@ -1,3 +1,7 @@
+## 1.0.2
+
+- Neues Image von marco-taylor/supertonic3-tts-german-wyoming: e01793a1ca90
+
 ## 1.0.1
 
 - Neue Einstellung „Vorlauf (ms)“, Standard 1000 statt 3500: die Antwort beginnt früher.
